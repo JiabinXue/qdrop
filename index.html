@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="referrer" content="no-referrer" />
+<meta name="theme-color" content="#0f172a" />
+<link rel="manifest" href="manifest.json" />
+<title>QDrop · 个人端到端加密快传</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #131c31;
+    --card-hover: #18243f;
+    --border: #243252;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --ok: #10b981;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "MiSans", "HarmonyOS Sans SC", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding-bottom: 48px;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 14px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 2px 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
+  .badge-e2e {
+    font-size: 11px; font-weight: 600; color: var(--ok);
+    background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.32);
+    padding: 2px 7px; border-radius: 999px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-bottom: 12px;
+  }
+  textarea, input[type="text"], input[type="password"] {
+    width: 100%; background: #090e1a; color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; font-size: 15px; font-family: inherit;
+    outline: none; resize: vertical;
+  }
+  textarea:focus, input:focus { border-color: var(--accent); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  button, .btn-label {
+    appearance: none; border: 1px solid transparent; border-radius: 10px;
+    padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: opacity 0.15s, background 0.15s; color: var(--text);
+    background: #1e293b; border-color: var(--border);
+  }
+  button:active, .btn-label:active { opacity: 0.78; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-danger { background: var(--danger-bg); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .btn-sm { padding: 6px 11px; font-size: 13px; border-radius: 8px; }
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 14px 2px 10px; gap: 8px;
+  }
+  .status { font-size: 13px; color: var(--muted); }
+  .item-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .item-title { font-weight: 600; font-size: 15px; word-break: break-all; }
+  .item-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px;
+    background: rgba(59, 130, 246, 0.16); color: #93c5fd; margin-right: 6px;
+  }
+  .tag-phone { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+  .text-box {
+    background: #090e1a; border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; font-size: 14px; white-space: pre-wrap; word-break: break-word;
+    max-height: 320px; overflow-y: auto; margin: 8px 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: #1e293b; color: #fff; border: 1px solid #475569;
+    padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.45); z-index: 999; display: none;
+  }
+  .drop-hint {
+    border: 1px dashed var(--border); border-radius: 10px; padding: 10px;
+    text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px;
+  }
+  .drop-hint.dragover { border-color: var(--accent); color: #93c5fd; background: rgba(59,130,246,0.08); }
+  .hidden { display: none !important; }
+  img.preview-img { max-width: 100%; border-radius: 10px; margin-top: 8px; border: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span>QDrop 私密快传</span>
+      <span class="badge-e2e">AES-256-GCM</span>
+    </div>
+    <button id="btnSettings" class="btn-sm">配对管理</button>
+  </header>
+
+  <!-- 未配对面板 -->
+  <div id="setupCard" class="card hidden">
+    <div style="font-weight:700;margin-bottom:6px;">首次配对（仅需一次）</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+      在电脑终端运行 <code>sendme qr</code> 用手机浏览器扫码即可自动完成配对；或在此粘贴配对串（<code>#k=...</code>）：
+    </div>
+    <input type="password" id="pairInput" placeholder="粘贴 sendme pair 输出的配对链接或 #k=..." />
+    <div class="row">
+      <button id="btnSavePair" class="btn-primary">保存配对密钥</button>
+      <button id="btnClearPair" class="btn-danger">清除本机密钥</button>
+    </div>
+  </div>
+
+  <!-- 发送面板 -->
+  <div id="mainApp" class="hidden">
+    <div class="card" id="composerCard">
+      <textarea id="txtInput" rows="3" placeholder="输入个人备忘、链接或文字（端到端加密，仅你手机与电脑可解）..."></textarea>
+      <div class="row">
+        <button id="btnSendText" class="btn-primary">加密发送文字</button>
+        <button id="btnPasteSend">粘贴并发送</button>
+        <label class="btn-label" for="fileInput">上传文件/图片</label>
+        <input type="file" id="fileInput" multiple class="hidden" />
+      </div>
+      <div id="dropZone" class="drop-hint">支持直接拖拽个人文件（PDF / 图片 / 文档）到此框内加密上传</div>
+    </div>
+
+    <div class="toolbar">
+      <div class="status" id="statusText">准备就绪</div>
+      <div style="display:flex;gap:6px;">
+        <button id="btnRefresh" class="btn-sm">刷新</button>
+        <button id="btnWipeAll" class="btn-sm btn-danger">一键彻底清空云端</button>
+      </div>
+    </div>
+
+    <div id="itemsList"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'qdrop_cfg_v1';
+  const INLINE_LIMIT = 24 * 1024; // <= 24KB 直接内联在单条加密记录中，0 Git 对象
+
+  const $ = id => document.getElementById(id);
+  let toastTimer = null;
+  function toast(msg, ms = 2400) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.display = 'none'; }, ms);
+  }
+
+  // --- Base64 & Base64url helpers (chunk-safe for 20MB+ files) ---
+  function bytesToBase64(u8) {
+    const CHUNK = 0x8000;
+    const parts = [];
+    for (let i = 0; i < u8.length; i += CHUNK) {
+      parts.push(String.fromCharCode.apply(null, u8.subarray(i, i + CHUNK)));
+    }
+    return btoa(parts.join(''));
+  }
+  function base64ToBytes(b64) {
+    const clean = b64.replace(/[\r\n\s]/g, '');
+    const bin = atob(clean);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+  function b64uEncode(u8) {
+    return bytesToBase64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64uDecode(str) {
+    let s = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return base64ToBytes(s);
+  }
+
+  // --- WebCrypto AES-256-GCM ---
+  async function importAesKey(rawBytes, usages) {
+    return crypto.subtle.importKey('raw', rawBytes, { name: 'AES-GCM' }, false, usages);
+  }
+  async function aesEncrypt(rawKey32, plainU8) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await importAesKey(rawKey32, ['encrypt']);
+    const ctBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, tagLength: 128 }, key, plainU8);
+    return { iv, ct: new Uint8Array(ctBuf) };
+  }
+  async function aesDecrypt(rawKey32, ivU8, ctU8) {
+    const key = await importAesKey(rawKey32, ['decrypt']);
+    const ptBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ivU8, tagLength: 128 }, key, ctU8);
+    return new Uint8Array(ptBuf);
+  }
+
+  // --- Config & Pairing ---
+  function parsePairHash(raw) {
+    const idx = raw.indexOf('#');
+    const frag = idx >= 0 ? raw.slice(idx + 1) : raw.trim();
+    const p = new URLSearchParams(frag);
+    const k = p.get('k'), t = p.get('t'), r = p.get('r'), i = p.get('i') || '1';
+    if (!k || !t || !r) return null;
+    return { k, t, r, i: String(i) };
+  }
+  function loadCfg() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch { return null; }
+  }
+  function saveCfg(cfg) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  }
+
+  if (location.hash && location.hash.length > 5) {
+    const parsed = parsePairHash(location.hash);
+    if (parsed) {
+      saveCfg(parsed);
+      history.replaceState(null, '', location.pathname + location.search);
+      setTimeout(() => toast('配对成功，密钥已安全存入本机浏览器'), 150);
+    }
+  }
+
+  // --- GitHub REST Client ---
+  async function ghApi(cfg, path, method = 'GET', bodyObj = null) {
+    const headers = {
+      'Authorization': `Bearer ${cfg.t}`,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    if (bodyObj !== null) headers['Content-Type'] = 'application/json';
+    const res = await fetch(`https://api.github.com${path}`, {
+      method,
+      headers,
+      body: bodyObj !== null ? JSON.stringify(bodyObj) : undefined,
+      cache: 'no-store',
+    });
+    if (res.status === 204) return null;
+    const txt = await res.text();
+    let data = null;
+    try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+    if (!res.ok) {
+      throw new Error(`GitHub HTTP ${res.status}: ${(data && data.message) || txt}`);
+    }
+    return data;
+  }
+
+  // --- Re-pin active blobs into a single parentless orphan commit (zero git history!) ---
+  async function syncOrphanTree(cfg, activeBlobs) {
+    // activeBlobs: Array<{ id: string, sha: string }>
+    let treeSha;
+    if (!activeBlobs.length) {
+      // Create a single tiny placeholder so tree creation succeeds cleanly
+      const emptyBlob = await ghApi(cfg, `/repos/${cfg.r}/git/blobs`, 'POST', {
+        content: '.qdrop-vault\n',
+        encoding: 'utf-8',
+      });
+      const tree = await ghApi(cfg, `/repos/${cfg.r}/git/trees`, 'POST', {
+        tree: [{ path: '.keep', mode: '100644', type: 'blob', sha: emptyBlob.sha }],
+      });
+      treeSha = tree.sha;
+    } else {
+      const entries = activeBlobs.map((b, idx) => ({
+        path: `blobs/${b.id || idx}.bin`,
+        mode: '100644',
+        type: 'blob',
+        sha: b.sha,
+      }));
+      const tree = await ghApi(cfg, `/repos/${cfg.r}/git/trees`, 'POST', { tree: entries });
+      treeSha = tree.sha;
+    }
+    const commit = await ghApi(cfg, `/repos/${cfg.r}/git/commits`, 'POST', {
+      message: 'vault-sync',
+      tree: treeSha,
+      parents: [], // 0 parents -> zero commit history!
+    });
+    await ghApi(cfg, `/repos/${cfg.r}/git/refs/heads/main`, 'PATCH', {
+      sha: commit.sha,
+      force: true,
+    });
+  }
+
+  function detectDeviceLabel() {
+    const ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return 'Android';
+    if (/iPhone|iPad/i.test(ua)) return 'iOS';
+    if (/Macintosh/i.test(ua)) return 'Mac';
+    return 'Web';
+  }
+
+  function fmtSize(n) {
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  }
+  function fmtTime(tsSec) {
+    const d = new Date(tsSec * 1000);
+    const pad = x => String(x).padStart(2, '0');
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  let currentItems = []; // parsed + decrypted items
+
+  async function loadInbox() {
+    const cfg = loadCfg();
+    if (!cfg) return;
+    $('statusText').textContent = '正在同步并本地解密...';
+    try {
+      const mk = b64uDecode(cfg.k);
+      const comments = await ghApi(cfg, `/repos/${cfg.r}/issues/${cfg.i}/comments?per_page=100`);
+      const items = [];
+      for (const c of comments) {
+        try {
+          const env = JSON.parse(c.body);
+          if (!env || env.v !== 1) continue;
+          const metaPlainBytes = await aesDecrypt(mk, b64uDecode(env.meta_iv), b64uDecode(env.meta_ct));
+          const meta = JSON.parse(new TextDecoder().decode(metaPlainBytes));
+          let textContent = null;
+          if (meta.kind === 'text' && meta.inline_b64) {
+            const dek = b64uDecode(meta.dek);
+            const pt = await aesDecrypt(dek, b64uDecode(meta.iv), base64ToBytes(meta.inline_b64));
+            textContent = new TextDecoder().decode(pt);
+          }
+          items.push({
+            commentId: c.id,
+            ts: env.ts || Math.floor(new Date(c.created_at).getTime() / 1000),
+            mode: env.mode,
+            blobSha: env.blob_sha || '',
+            meta,
+            textContent,
+          });
+        } catch (e) {
+          console.warn('Skip undecryptable comment', c.id, e);
+        }
+      }
+      items.sort((a, b) => b.ts - a.ts);
+      currentItems = items;
+      renderItems();
+      $('statusText').textContent = `共 ${items.length} 条加密内容（本地内存解密）`;
+    } catch (err) {
+      $('statusText').textContent = `同步失败: ${err.message}`;
+      toast(err.message, 3500);
+    }
+  }
+
+  function renderItems() {
+    const box = $('itemsList');
+    box.innerHTML = '';
+    if (!currentItems.length) {
+      box.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);padding:28px 14px;">收件箱为空（云端零残留）</div>`;
+      return;
+    }
+    for (const item of currentItems) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const isPhone = item.meta.from && item.meta.from !== 'Mac';
+      const head = document.createElement('div');
+      head.className = 'item-head';
+
+      const left = document.createElement('div');
+      const title = document.createElement('div');
+      title.className = 'item-title';
+      title.textContent = item.meta.kind === 'text' ? (item.meta.name || '文本片段') : item.meta.name;
+      const metaLine = document.createElement('div');
+      metaLine.className = 'item-meta';
+      const tag = document.createElement('span');
+      tag.className = 'tag' + (isPhone ? ' tag-phone' : '');
+      tag.textContent = item.meta.from || 'Mac';
+      metaLine.appendChild(tag);
+      metaLine.appendChild(document.createTextNode(
+        `${fmtTime(item.ts)} · ${item.meta.kind === 'file' ? fmtSize(item.meta.size || 0) : `${item.meta.size || 0} B`}`
+      ));
+      left.appendChild(title);
+      left.appendChild(metaLine);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn-sm btn-danger';
+      delBtn.textContent = '彻底销毁';
+      delBtn.onclick = () => destroyItem(item, delBtn);
+
+      head.appendChild(left);
+      head.appendChild(delBtn);
+      card.appendChild(head);
+
+      if (item.meta.kind === 'text') {
+        const pre = document.createElement('div');
+        pre.className = 'text-box';
+        pre.textContent = item.textContent ?? '(长文本点击解密查看)';
+        card.appendChild(pre);
+
+        const actions = document.createElement('div');
+        actions.className = 'row';
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'btn-sm btn-primary';
+        copyBtn.textContent = '一键复制全文';
+        copyBtn.onclick = async () => {
+          let txt = item.textContent;
+          if (txt === null) {
+            const u8 = await fetchAndDecryptItemBytes(item);
+            txt = new TextDecoder().decode(u8);
+            item.textContent = txt;
+            pre.textContent = txt;
+          }
+          await navigator.clipboard.writeText(txt);
+          toast('已复制到手机剪贴板');
+        };
+        actions.appendChild(copyBtn);
+        card.appendChild(actions);
+      } else {
+        const actions = document.createElement('div');
+        actions.className = 'row';
+        const dlBtn = document.createElement('button');
+        dlBtn.className = 'btn-sm btn-primary';
+        dlBtn.textContent = '解密并保存文件';
+        dlBtn.onclick = () => downloadItemFile(item, dlBtn);
+        actions.appendChild(dlBtn);
+
+        if ((item.meta.mime || '').startsWith('image/')) {
+          const prevBtn = document.createElement('button');
+          prevBtn.className = 'btn-sm';
+          prevBtn.textContent = '预览图片';
+          prevBtn.onclick = async () => {
+            prevBtn.disabled = true;
+            try {
+              const u8 = await fetchAndDecryptItemBytes(item);
+              const blob = new Blob([u8], { type: item.meta.mime });
+              const img = document.createElement('img');
+              img.className = 'preview-img';
+              img.src = URL.createObjectURL(blob);
+              card.appendChild(img);
+              prevBtn.remove();
+            } catch (e) {
+              toast(`预览失败: ${e.message}`);
+              prevBtn.disabled = false;
+            }
+          };
+          actions.appendChild(prevBtn);
+        }
+        card.appendChild(actions);
+      }
+      box.appendChild(card);
+    }
+  }
+
+  async function fetchAndDecryptItemBytes(item) {
+    const cfg = loadCfg();
+    const dek = b64uDecode(item.meta.dek);
+    const iv = b64uDecode(item.meta.iv);
+    let ctBytes;
+    if (item.mode === 'inline' && item.meta.inline_b64) {
+      ctBytes = base64ToBytes(item.meta.inline_b64);
+    } else if (item.blobSha) {
+      const blobResp = await ghApi(cfg, `/repos/${cfg.r}/git/blobs/${item.blobSha}`);
+      ctBytes = base64ToBytes(blobResp.content);
+    } else {
+      throw new Error('缺少加密载荷');
+    }
+    return await aesDecrypt(dek, iv, ctBytes);
+  }
+
+  async function downloadItemFile(item, btn) {
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '解密下载中...';
+    try {
+      const u8 = await fetchAndDecryptItemBytes(item);
+      const blob = new Blob([u8], { type: item.meta.mime || 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = item.meta.name || 'decrypted.bin';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+      toast('解密完成，已触发下载');
+    } catch (e) {
+      toast(`下载失败: ${e.message}`, 3500);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
+  async function uploadEncryptedPayload(kind, name, mime, rawU8) {
+    const cfg = loadCfg();
+    const mk = b64uDecode(cfg.k);
+    const dek = crypto.getRandomValues(new Uint8Array(32));
+    const { iv: dataIv, ct: dataCt } = await aesEncrypt(dek, rawU8);
+
+    let mode = 'inline';
+    let blobSha = '';
+    let inlineB64 = '';
+
+    if (rawU8.length <= INLINE_LIMIT) {
+      inlineB64 = bytesToBase64(dataCt);
+    } else {
+      mode = 'blob';
+      const created = await ghApi(cfg, `/repos/${cfg.r}/git/blobs`, 'POST', {
+        content: bytesToBase64(dataCt),
+        encoding: 'base64',
+      });
+      blobSha = created.sha;
+    }
+
+    const metaObj = {
+      kind,
+      from: detectDeviceLabel(),
+      name,
+      mime,
+      size: rawU8.length,
+      dek: b64uEncode(dek),
+      iv: b64uEncode(dataIv),
+      ...(inlineB64 ? { inline_b64: inlineB64 } : {}),
+    };
+    const metaBytes = new TextEncoder().encode(JSON.stringify(metaObj));
+    const { iv: metaIv, ct: metaCt } = await aesEncrypt(mk, metaBytes);
+
+    const envelope = {
+      v: 1,
+      ts: Math.floor(Date.now() / 1000),
+      mode,
+      blob_sha: blobSha,
+      meta_iv: b64uEncode(metaIv),
+      meta_ct: b64uEncode(metaCt),
+    };
+    const comment = await ghApi(cfg, `/repos/${cfg.r}/issues/${cfg.i}/comments`, 'POST', {
+      body: JSON.stringify(envelope),
+    });
+
+    if (mode === 'blob') {
+      const active = currentItems
+        .filter(x => x.blobSha)
+        .map(x => ({ id: String(x.commentId), sha: x.blobSha }));
+      active.push({ id: String(comment.id), sha: blobSha });
+      await syncOrphanTree(cfg, active);
+    }
+  }
+
+  async function destroyItem(item, btn) {
+    const cfg = loadCfg();
+    btn.disabled = true;
+    btn.textContent = '销毁中...';
+    try {
+      await ghApi(cfg, `/repos/${cfg.r}/issues/comments/${item.commentId}`, 'DELETE');
+      currentItems = currentItems.filter(x => x.commentId !== item.commentId);
+      if (item.blobSha) {
+        const remaining = currentItems
+          .filter(x => x.blobSha)
+          .map(x => ({ id: String(x.commentId), sha: x.blobSha }));
+        await syncOrphanTree(cfg, remaining);
+      }
+      renderItems();
+      $('statusText').textContent = `已物理销毁（剩余 ${currentItems.length} 条）`;
+      toast('已从云端彻底销毁（密钥与数据库记录已抹除）');
+    } catch (e) {
+      toast(`销毁失败: ${e.message}`, 3500);
+      btn.disabled = false;
+      btn.textContent = '彻底销毁';
+    }
+  }
+
+  async function wipeAll() {
+    if (!confirm('确认将云端收件箱全部内容彻底物理销毁吗？此操作不可恢复。')) return;
+    const cfg = loadCfg();
+    $('btnWipeAll').disabled = true;
+    $('statusText').textContent = '正在执行云端全量物理擦除...';
+    try {
+      const comments = await ghApi(cfg, `/repos/${cfg.r}/issues/${cfg.i}/comments?per_page=100`);
+      for (const c of comments) {
+        await ghApi(cfg, `/repos/${cfg.r}/issues/comments/${c.id}`, 'DELETE');
+      }
+      await syncOrphanTree(cfg, []);
+      currentItems = [];
+      renderItems();
+      $('statusText').textContent = '云端已 100% 清零（零历史残留）';
+      toast('云端收件箱已彻底清零');
+    } catch (e) {
+      toast(`清空失败: ${e.message}`, 3500);
+    } finally {
+      $('btnWipeAll').disabled = false;
+    }
+  }
+
+  // --- UI Events ---
+  function refreshUiVisibility() {
+    const cfg = loadCfg();
+    if (cfg) {
+      $('setupCard').classList.add('hidden');
+      $('mainApp').classList.remove('hidden');
+      loadInbox();
+    } else {
+      $('setupCard').classList.remove('hidden');
+      $('mainApp').classList.add('hidden');
+    }
+  }
+
+  $('btnSettings').onclick = () => {
+    $('setupCard').classList.toggle('hidden');
+  };
+  $('btnSavePair').onclick = () => {
+    const parsed = parsePairHash($('pairInput').value);
+    if (!parsed) { toast('配对串格式不正确'); return; }
+    saveCfg(parsed);
+    $('pairInput').value = '';
+    toast('配对已保存');
+    refreshUiVisibility();
+  };
+  $('btnClearPair').onclick = () => {
+    if (!confirm('确认从当前浏览器移除解密密钥吗？（不影响电脑端配置）')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    currentItems = [];
+    refreshUiVisibility();
+    toast('本机密钥已清除');
+  };
+
+  async function sendTextNow(rawText) {
+    const text = (rawText || '').trim();
+    if (!text) { toast('内容不能为空'); return; }
+    $('btnSendText').disabled = true;
+    $('statusText').textContent = '正在本地加密并上传...';
+    try {
+      const u8 = new TextEncoder().encode(text);
+      const firstLine = text.split('\n')[0].slice(0, 36);
+      await uploadEncryptedPayload('text', firstLine || '文本备忘', 'text/plain;charset=utf-8', u8);
+      $('txtInput').value = '';
+      toast('文字已加密送达');
+      await loadInbox();
+    } catch (e) {
+      toast(`发送失败: ${e.message}`, 3500);
+    } finally {
+      $('btnSendText').disabled = false;
+    }
+  }
+
+  $('btnSendText').onclick = () => sendTextNow($('txtInput').value);
+  $('btnPasteSend').onclick = async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (!clip) { toast('剪贴板为空'); return; }
+      $('txtInput').value = clip;
+      await sendTextNow(clip);
+    } catch {
+      toast('请手动长按粘贴到输入框后点击发送');
+    }
+  };
+
+  async function handleFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    for (let idx = 0; idx < files.length; idx++) {
+      const f = files[idx];
+      if (f.size > 55 * 1024 * 1024) {
+        toast(`文件 ${f.name} 超过 55MB 上限`, 3500);
+        continue;
+      }
+      $('statusText').textContent = `正在本地加密上传 (${idx + 1}/${files.length}): ${f.name}...`;
+      try {
+        const buf = await f.arrayBuffer();
+        await uploadEncryptedPayload('file', f.name, f.type || 'application/octet-stream', new Uint8Array(buf));
+        toast(`已加密上传: ${f.name}`);
+      } catch (e) {
+        toast(`上传失败 ${f.name}: ${e.message}`, 3500);
+      }
+    }
+    $('fileInput').value = '';
+    await loadInbox();
+  }
+
+  $('fileInput').onchange = e => handleFiles(e.target.files);
+  const dz = $('dropZone');
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('dragover'); };
+  dz.ondragleave = () => dz.classList.remove('dragover');
+  dz.ondrop = e => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  };
+
+  $('btnRefresh').onclick = () => loadInbox();
+  $('btnWipeAll').onclick = () => wipeAll();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  refreshUiVisibility();
+})();
+</script>
+</body>
+</html>
